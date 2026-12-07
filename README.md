@@ -1,114 +1,82 @@
-# Football Data Project
+# Football Data API (SAE INFO2A)
 
-Projet full-stack autour de la data football :
-- pipeline ETL Python pour collecter et charger les donnees
-- base PostgreSQL pour stocker les donnees structurees
-- backend Node.js / Express pour exposer une API REST
-- frontend React / Vite pour visualiser les competitions, matchs, classements et equipes
+API RESTful Node.js / Express connectee a PostgreSQL pour consulter les donnees des 5 grands championnats europeens (`PL`, `PD`, `FL1`, `SA`, `BL1`) et permettre aux utilisateurs de publier, modifier et supprimer des commentaires sur les matchs.
 
-## Apercu
+## Contexte et objectifs
 
-Le projet couvre aujourd'hui toute la chaine :
+Ce projet est realise dans le cadre de la SAE *« Du code au deploiement »*.
+En groupe de trois :
+Kadra Samy
+Fissel Ali Laraki
+       Adrien 
+Il expose une API REST permettant :
+- de consulter les competitions, equipes (avec coach et effectif), matchs, classements et meilleurs buteurs ;
+- de gerer des utilisateurs et des commentaires sur les matchs (operations `POST`, `PUT`/`PATCH`, `DELETE`).
 
-```text
-Football-Data API -> Pipeline ETL -> PostgreSQL -> Backend API -> Frontend React
-```
-
-L'objectif est de construire une plateforme simple d'exploration de donnees footballistiques, avec une base solide pour ajouter ensuite des statistiques plus avancees, de l'automatisation et des fonctionnalites de prediction.
-
-## Fonctionnalites actuelles
-
-### Pipeline et donnees
-- extraction des donnees depuis l'API Football-Data
-- transformation et normalisation des donnees en tables relationnelles
-- chargement en base PostgreSQL
-- gestion des competitions principales
-- chargement des tables `competitions`, `teams`, `coaches`, `squads`, `matches`, `standings`, `scorers`
-
-### Backend API
-- exposition des donnees via une API REST Express
-- endpoints par competition, equipe, classement, match et top scorers
-- endpoints detailles pour consulter une equipe avec son coach et son effectif
-
-### Frontend
-- navigation par competition via une navbar avec menu deroulant
-- page d'accueil avec les 3 prochains matchs de chaque competition
-- page des classements
-- page des matchs d'une competition
-- page des meilleurs buteurs
-- page des equipes d'un championnat
-- page detail d'une equipe avec :
-  - upcoming matches
-  - general information
-  - coach details
-  - squad list
-
-## Competitions cibles
-
-- `PL` : Premier League
-- `PD` : La Liga
-- `FL1` : Ligue 1
-- `SA` : Serie A
-- `BL1` : Bundesliga
-
-## Structure du projet
+## Architecture du projet
 
 ```text
-football-data-project/
-|-- backend/
+SAE_INFO2A/
 |-- database/
-|-- frontend/
-|-- pipeline/
+|   `-- schema.sql
+|-- src/
+|   |-- controllers/
+|   |   |-- competitionsController.js
+|   |   |-- matchesController.js
+|   |   |-- standingsController.js
+|   |   |-- teamsController.js
+|   |   `-- topscorersController.js
+|   |-- db/
+|   |   |-- db.js
+|   |   `-- sequelize.js
+|   |-- routes/
+|   |   |-- competitionsRoutes.js
+|   |   |-- matchesRoutes.js
+|   |   |-- standingsRoutes.js
+|   |   |-- teamsRoutes.js
+|   |   `-- topscorersRoutes.js
+|   |-- app.js
+|   `-- server.js
+|-- .env.example
+|-- .gitignore
+|-- package.json
 `-- README.md
 ```
 
-### `pipeline/`
-- `extract.py` : appels API et logique de recuperation
-- `transform.py` : transformation des reponses en donnees exploitables
-- `load.py` : insertion en base PostgreSQL
-- `main.py` : orchestration du pipeline
-
-### `database/`
-- `schema.sql` : schema principal de la base
-
-### `backend/src/`
-- `controllers/` : logique metier et requetes SQL
-- `routes/` : definition des endpoints
-- `db/db.js` : connexion PostgreSQL
-- `app.js` : configuration Express
-- `server.js` : lancement du serveur
-
-### `frontend/src/`
-- `pages/` : pages principales de l'application
-- `components/` : composants UI reutilisables
-- `services/api.js` : couche d'appels API frontend
-- `App.jsx` : configuration des routes React
-
 ## Stack technique
 
-- Python
-- PostgreSQL
-- Node.js
-- Express
-- React
-- Vite
+- **Runtime** : Node.js 18+
+- **Framework** : Express 5
+- **Base de donnees** : PostgreSQL
+- **ORM** : Sequelize *(connexion configuree, migration des modeles en cours)*
+- **Conteneurisation** : Docker & Docker Compose *(en cours de mise en place)*
+
+## Modele de donnees (`database/schema.sql`)
+
+### Donnees football (lecture)
+- `competitions` : competitions (`PL`, `PD`, `FL1`, `SA`, `BL1`)
+- `teams` : equipes liees a une competition (`1:N`)
+- `coaches` : entraineurs lies a une equipe (`1:1` via `team_id UNIQUE`)
+- `squads` : joueurs lies a une equipe (`1:N`)
+- `matches` : matchs entre deux equipes d'une competition (`1:N`)
+- `standings` : classement des equipes par competition (`N:M` entre `competitions` et `teams`)
+- `scorers` : meilleurs buteurs par competition
+
+### Utilisateurs & commentaires (CRUD)
+- `users` : comptes utilisateurs (`user_id`, `username`, `email`, `password_hash`, `role`, `created_at`)
+- `comments` : commentaires associes a un utilisateur (`1:N`) et a un match (`1:N`), permettant une relation `N:M` entre `users` et `matches`
 
 ## Prerequis
 
-- Python 3.10+
 - Node.js 18+
 - PostgreSQL
-- une cle API Football-Data
-
-Source API :
-- `https://www.football-data.org/`
 
 ## Configuration
 
-Creer un fichier `.env` a la racine du projet :
+Creer un fichier `.env` a la racine du projet (a partir de `.env.example`) :
 
 ```env
-API_KEY=your_api_key
+PORT=3000
 DB_NAME=football_db
 DB_USER=postgres
 DB_PASSWORD=your_password
@@ -116,7 +84,7 @@ DB_HOST=localhost
 DB_PORT=5432
 ```
 
-## Installation et lancement
+## Installation et lancement en local
 
 ### 1. Initialiser la base de donnees
 
@@ -124,75 +92,44 @@ DB_PORT=5432
 psql -U postgres -d football_db -f database/schema.sql
 ```
 
-### 2. Installer les dependances Python et lancer le pipeline
+### 2. Installer les dependances et lancer l'API
 
 ```bash
-pip install pandas requests psycopg2-binary python-dotenv
-python pipeline/main.py
-```
-
-### 3. Lancer le backend
-
-```bash
-cd backend
 npm install
 npm run dev
 ```
 
-Backend disponible sur :
-- `http://localhost:3000`
+L'API est disponible sur `http://localhost:3000`.
 
-### 4. Lancer le frontend
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Frontend disponible en local via Vite :
-- souvent `http://localhost:5173`
-
-## Routes frontend principales
-
-- `/`
-- `/competitions/:code/standings`
-- `/competitions/:code/matches`
-- `/competitions/:code/scorers`
-- `/competitions/:code/teams`
-- `/teams/:id/details`
-
-## Endpoints backend
+## Endpoints de l'API REST
 
 ### Competitions
-- `GET /competitions`
-- `GET /competitions/:code`
+- `GET /competitions` : liste des competitions
+- `GET /competitions/:code` : detail d'une competition (ex. `FL1`, `PL`)
 
-### Teams
-- `GET /competitions/:code/teams`
-- `GET /teams/:id`
-- `GET /teams/:id/details`
+### Equipes
+- `GET /competitions/:code/teams` : equipes d'une competition
+- `GET /teams/:id` : informations d'une equipe
+- `GET /teams/:id/details` : detail complet d'une equipe (infos, coach, effectif)
 
-### Matches
-- `GET /competitions/:code/matches`
-- `GET /matches/:id`
-- `GET /teams/:id/matches`
+### Matchs
+- `GET /competitions/:code/matches` : matchs d'une competition (filtre optionnel `?status=...`)
+- `GET /matches/:id` : detail d'un match
+- `GET /teams/:id/matches` : matchs d'une equipe (filtre optionnel `?status=...`)
 
-### Standings
-- `GET /competitions/:code/standings`
+### Classements & Buteurs
+- `GET /competitions/:code/standings` : classement d'une competition
+- `GET /competitions/:code/top_scorers` : meilleurs buteurs d'une competition
 
-### Top scorers
-- `GET /competitions/:code/top_scorers`
+### Utilisateurs & Commentaires *(a venir)*
+- `POST /users` / `GET /users/:id` / `PUT /users/:id` / `DELETE /users/:id`
+- `GET /matches/:id/comments` / `POST /matches/:id/comments`
+- `PUT /comments/:id` / `DELETE /comments/:id`
 
-## Notes techniques
+## Prochaines etapes (SAE)
 
-- le pipeline charge les donnees principales de football dans PostgreSQL
-- `shirt_number` peut etre `NULL` selon les donnees disponibles dans l'API source
-- certaines informations peuvent etre absentes selon la competition ou l'equipe
-
-## Ameliorations prevues
-
-- ajout de statistiques plus avancees sur les equipes et les joueurs
-- fonctionnalites de prediction de matchs
-- automatisation plus poussee du pipeline
-- amelioration continue de l'interface et de l'experience utilisateur
+- [ ] Migration vers Sequelize (ORM)
+- [ ] Implementation des routes CRUD `users` et `comments` (`POST`, `PUT`, `DELETE`)
+- [ ] Jeu de donnees minimal (`database/seed.sql`)
+- [ ] Tests automatises & documentation Swagger
+- [ ] `Dockerfile`, `docker-compose.yml` (API + PostgreSQL + volume) et publication sur Docker Hub
