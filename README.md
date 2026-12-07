@@ -18,7 +18,8 @@ Il expose une API REST permettant :
 ```text
 SAE_INFO2A/
 |-- database/
-|   `-- schema.sql
+|   |-- schema.sql
+|   `-- seed.sql
 |-- src/
 |   |-- controllers/
 |   |   |-- competitionsController.js
@@ -71,9 +72,25 @@ SAE_INFO2A/
 - Node.js 18+
 - PostgreSQL
 
-## Configuration
+## Configuration de la base de donnees
 
-Creer un fichier `.env` a la racine du projet (a partir de `.env.example`) :
+### 1. Creer la base PostgreSQL
+
+En terminal (ou via pgAdmin / `psql`) :
+
+```bash
+createdb -U postgres football_db
+```
+
+Ou dans `psql` :
+
+```sql
+CREATE DATABASE football_db;
+```
+
+### 2. Configurer les variables d'environnement
+
+Copier `.env.example` vers `.env` a la racine du projet et renseigner vos identifiants PostgreSQL :
 
 ```env
 PORT=3000
@@ -84,15 +101,26 @@ DB_HOST=localhost
 DB_PORT=5432
 ```
 
-## Installation et lancement en local
-
-### 1. Initialiser la base de donnees
+### 3. Creer les tables et importer les donnees
 
 ```bash
 psql -U postgres -d football_db -f database/schema.sql
+psql -U postgres -d football_db -f database/seed.sql
 ```
 
-### 2. Installer les dependances et lancer l'API
+### 4. Origine de `database/seed.sql`
+
+Pour rendre l'API autonome sans dependre d'une API externe ni d'un script d'ingestion en production, le jeu de donnees initial a ete fige dans `database/seed.sql` :
+- les donnees football (`competitions`, `teams`, `coaches`, `squads`, `matches`, `standings`, `scorers`) ont ete exportees depuis la base PostgreSQL source avec **`pg_dump`** (dans l'ordre des cles etrangeres, avec `ON CONFLICT DO NOTHING` pour rester re-executable sans erreur) ;
+- un jeu de test pour `users` (3 utilisateurs) et `comments` (4 commentaires sur des matchs existants) ainsi que la re-synchronisation des sequences (`setval`) ont ete ajoutes a la fin du fichier.
+
+Commande utilisee pour exporter une table avec `pg_dump` :
+
+```bash
+pg_dump -U postgres -d football_db --data-only --inserts --rows-per-insert=200 --on-conflict-do-nothing --no-owner --no-privileges -t competitions -t teams -t coaches -t squads -t matches -t standings -t scorers > database/seed.sql
+```
+
+## Lancement de l'API en local
 
 ```bash
 npm install
@@ -130,6 +158,6 @@ L'API est disponible sur `http://localhost:3000`.
 
 - [ ] Migration vers Sequelize (ORM)
 - [ ] Implementation des routes CRUD `users` et `comments` (`POST`, `PUT`, `DELETE`)
-- [ ] Jeu de donnees minimal (`database/seed.sql`)
+- [x] Jeu de donnees minimal (`database/seed.sql`)
 - [ ] Tests automatises & documentation Swagger
 - [ ] `Dockerfile`, `docker-compose.yml` (API + PostgreSQL + volume) et publication sur Docker Hub
